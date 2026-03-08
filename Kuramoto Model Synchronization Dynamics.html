@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kuramoto Model</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  background:#0b0e14;
+  color:#c8d4e0;
+  font-family: 'Courier New', monospace;
+  min-height:100vh;
+}
+
+.header {
+  padding:20px 24px 16px;
+  border-bottom:1px solid #1e2530;
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:12px;
+  background:#0d1017;
+}
+.header h1 {
+  font-size:1.4rem;
+  color:#e8f0f8;
+  font-family: Georgia, serif;
+  font-style:italic;
+}
+.header h1 span { color:#4af0c4; font-style:normal; }
+.header p { font-size:0.7rem; color:#5a6a7a; margin-top:4px; }
+
+.eq-box {
+  background:#0a0c10;
+  border:1px solid #1e2530;
+  border-radius:6px;
+  padding:10px 14px;
+  font-size:0.72rem;
+  color:#f0a44a;
+  line-height:1.8;
+}
+.eq-box .dim { color:#5a6a7a; font-size:0.65rem; }
+
+.layout {
+  display:grid;
+  grid-template-columns:260px 1fr 1fr;
+  grid-template-rows:auto auto;
+  gap:12px;
+  padding:12px;
+}
+
+.panel {
+  background:#0d1017;
+  border:1px solid #1e2530;
+  border-radius:8px;
+  overflow:hidden;
+}
+.ph { font-size:0.65rem; letter-spacing:1.2px; text-transform:uppercase; color:#5a6a7a; padding:10px 14px; border-bottom:1px solid #1e2530; display:flex; justify-content:space-between; align-items:center; }
+.badge { background:rgba(74,240,196,0.1); border:1px solid rgba(74,240,196,0.2); color:#4af0c4; font-size:0.6rem; padding:2px 7px; border-radius:20px; }
+
+/* Controls */
+.ctrl-panel { grid-row:1/3; display:flex; flex-direction:column; }
+.ctrl-body { padding:14px; flex:1; display:flex; flex-direction:column; gap:14px; overflow-y:auto; }
+
+.cg label { display:flex; justify-content:space-between; font-size:0.68rem; color:#5a6a7a; margin-bottom:6px; }
+.cg label b { color:#f0a44a; }
+
+input[type=range] {
+  width:100%; -webkit-appearance:none; height:3px;
+  background:#1e2530; border-radius:2px; outline:none; cursor:pointer;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance:none; width:13px; height:13px; border-radius:50%;
+  background:#4af0c4; cursor:pointer; box-shadow:0 0 6px rgba(74,240,196,0.5);
+}
+input[type=range].k-slide::-webkit-slider-thumb { background:#f0a44a; box-shadow:0 0 6px rgba(240,164,74,0.5); }
+
+select {
+  width:100%; background:#0b0e14; border:1px solid #1e2530;
+  border-radius:5px; color:#c8d4e0; font-family:'Courier New',monospace;
+  font-size:0.72rem; padding:7px 9px; cursor:pointer; outline:none;
+}
+select:focus { border-color:#4af0c4; }
+
+.sep { height:1px; background:#1e2530; }
+
+.cards { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.card { background:#0b0e14; border:1px solid #1e2530; border-radius:6px; padding:8px 10px; }
+.card .cl { font-size:0.58rem; color:#5a6a7a; text-transform:uppercase; letter-spacing:0.5px; }
+.card .cv { font-size:1.1rem; font-weight:bold; margin-top:2px; }
+.cv.r  { color:#4af0c4; }
+.cv.ps { color:#f0a44a; }
+.cv.kc { color:#a44af0; }
+.cv.kk { color:#4af090; }
+
+.btns { display:flex; gap:8px; }
+.btn {
+  flex:1; padding:8px; border-radius:6px; border:1px solid #1e2530;
+  background:transparent; color:#c8d4e0; font-family:'Courier New',monospace;
+  font-size:0.68rem; cursor:pointer; transition:all 0.15s; letter-spacing:0.5px;
+}
+.btn:hover { background:rgba(255,255,255,0.04); }
+.btn.p { border-color:#4af0c4; color:#4af0c4; }
+.btn.p:hover { background:rgba(74,240,196,0.08); }
+.btn.d { border-color:#f05a4a; color:#f05a4a; }
+.btn.d:hover { background:rgba(240,90,74,0.08); }
+
+.status {
+  padding:9px 14px; background:#0b0e14; border-top:1px solid #1e2530;
+  display:flex; align-items:center; gap:8px; font-size:0.67rem; color:#5a6a7a;
+}
+.dot {
+  width:7px; height:7px; border-radius:50%; background:#f05a4a;
+  box-shadow:0 0 5px #f05a4a; transition:background 0.4s, box-shadow 0.4s;
+  flex-shrink:0;
+}
+.dot.on { background:#4af0c4; box-shadow:0 0 8px #4af0c4; animation:blink 1.5s infinite; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+/* Canvas panels */
+.c-wrap { padding:8px; }
+canvas { display:block; background:#0b0e14; border-radius:4px; }
+
+/* Bottom */
+.bottom { padding:12px; display:flex; flex-direction:column; gap:12px; }
+.scan-panel { background:#0d1017; border:1px solid #1e2530; border-radius:8px; overflow:hidden; }
+.scan-body { padding:10px 14px; display:flex; gap:14px; align-items:flex-start; }
+.scan-info { width:190px; display:flex; flex-direction:column; gap:8px; flex-shrink:0; }
+.si label { font-size:0.6rem; color:#5a6a7a; text-transform:uppercase; letter-spacing:0.5px; }
+.si span { font-size:0.82rem; color:#4af0c4; display:block; margin-top:1px; }
+.prog { width:100%; height:3px; background:#1e2530; border-radius:2px; overflow:hidden; margin-top:4px; }
+.prog-fill { height:100%; background:#f0a44a; border-radius:2px; width:0%; transition:width 0.1s; }
+
+.theory { background:#0d1017; border:1px solid #1e2530; border-radius:8px; overflow:hidden; }
+.theory-grid { display:grid; grid-template-columns:repeat(4,1fr); }
+.ti { padding:12px 14px; border-right:1px solid #1e2530; }
+.ti:last-child { border-right:none; }
+.ti h4 { font-size:0.6rem; text-transform:uppercase; letter-spacing:1px; color:#5a6a7a; margin-bottom:6px; }
+.ti p { font-size:0.72rem; color:#c8d4e0; line-height:1.5; }
+.formula { font-size:0.72rem; color:#f0a44a; background:#0b0e14; border:1px solid #1e2530; padding:3px 7px; border-radius:3px; margin-top:5px; display:inline-block; }
+
+@media(max-width:860px) {
+  .layout { grid-template-columns:1fr 1fr; }
+  .ctrl-panel { grid-column:1/3; }
+  .theory-grid { grid-template-columns:1fr 1fr; }
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <h1>Kuramoto Model — <span>Synchronization Dynamics</span></h1>
+    <p>All-to-all coupling · Sine coupling function · Mean-field theory · Order parameter</p>
+  </div>
+  <div class="eq-box">
+    <div>dθᵢ/dt = ωᵢ + (K/N) Σⱼ sin(θⱼ − θᵢ)</div>
+    <div>r·e^(iψ) = (1/N) Σⱼ e^(iθⱼ) &nbsp;←&nbsp; Order Parameter</div>
+    <div class="dim">Mean-field: dθᵢ/dt = ωᵢ + K·r·sin(ψ − θᵢ)</div>
+  </div>
+</div>
+
+<div class="layout">
+
+  <!-- Controls -->
+  <div class="panel ctrl-panel">
+    <div class="ph">Parameters <span class="badge" id="simBadge">RUNNING</span></div>
+    <div class="ctrl-body">
+
+      <div class="cg">
+        <label>Coupling Strength K <b id="kv">1.00</b></label>
+        <input type="range" class="k-slide" id="kSlider" min="0" max="6" step="0.05" value="1.0">
+      </div>
+
+      <div class="cg">
+        <label>Oscillators N <b id="nv">50</b></label>
+        <input type="range" id="nSlider" min="10" max="150" step="5" value="50">
+      </div>
+
+      <div class="cg">
+        <label>Speed <b id="spv">1.0×</b></label>
+        <input type="range" id="spSlider" min="0.2" max="5" step="0.1" value="1.0">
+      </div>
+
+      <div class="sep"></div>
+
+      <div class="cg">
+        <label style="margin-bottom:6px;">Frequency Distribution</label>
+        <select id="distSel">
+          <option value="lorentzian">Lorentzian (Cauchy)</option>
+          <option value="gaussian">Gaussian (Normal)</option>
+          <option value="uniform">Uniform</option>
+          <option value="bimodal">Bimodal Gaussian</option>
+        </select>
+      </div>
+
+      <div class="cg">
+        <label>Width (γ / σ) <b id="wv">1.00</b></label>
+        <input type="range" id="wSlider" min="0.1" max="3" step="0.1" value="1.0">
+      </div>
+
+      <div class="sep"></div>
+
+      <div class="cards">
+        <div class="card"><div class="cl">r(t)</div><div class="cv r" id="rDisp">0.000</div></div>
+        <div class="card"><div class="cl">ψ(t)</div><div class="cv ps" id="pDisp">0.000</div></div>
+        <div class="card"><div class="cl">K_c (theory)</div><div class="cv kc" id="kcDisp">2.00</div></div>
+        <div class="card"><div class="cl">K / K_c</div><div class="cv kk" id="kkc">0.50</div></div>
+      </div>
+
+      <div class="sep"></div>
+
+      <div class="btns">
+        <button class="btn p" id="pauseBtn" onclick="togglePause()">PAUSE</button>
+        <button class="btn d" onclick="resetSim()">RESET</button>
+      </div>
+      <div class="btns">
+        <button class="btn" onclick="runScan()">SCAN K →</button>
+      </div>
+
+    </div>
+    <div class="status">
+      <div class="dot" id="syncDot"></div>
+      <span id="syncTxt">Incoherent — K &lt; K_c</span>
+    </div>
+  </div>
+
+  <!-- Phase circle -->
+  <div class="panel">
+    <div class="ph">Phase Portrait — θᵢ on unit circle <span class="badge" id="phaseBadge">N=50</span></div>
+    <div class="c-wrap" id="phaseWrap">
+      <canvas id="phaseC"></canvas>
+    </div>
+  </div>
+
+  <!-- Frequency dist -->
+  <div class="panel">
+    <div class="ph">Frequency Distribution g(ω) <span class="badge" id="distBadge">Lorentzian</span></div>
+    <div class="c-wrap" id="freqWrap">
+      <canvas id="freqC"></canvas>
+    </div>
+  </div>
+
+  <!-- Order parameter -->
+  <div class="panel" style="grid-column:2/4;">
+    <div class="ph">Order Parameter r(t) <span class="badge">LIVE</span></div>
+    <div class="c-wrap" id="orderWrap">
+      <canvas id="orderC"></canvas>
+    </div>
+  </div>
+
+</div>
+
+<div class="bottom">
+  <!-- Bifurcation scan -->
+  <div class="scan-panel">
+    <div class="ph">Bifurcation Diagram — &lt;r&gt; vs K <span class="badge" id="scanBadge">CLICK "SCAN K →"</span></div>
+    <div class="scan-body">
+      <div style="flex:1; min-width:0;">
+        <div class="c-wrap" id="scanWrap">
+          <canvas id="scanC"></canvas>
+        </div>
+      </div>
+      <div class="scan-info">
+        <div class="si"><label>Distribution</label><span id="siDist">Lorentzian</span></div>
+        <div class="si"><label>Theory K_c</label><span id="siKc">—</span></div>
+        <div class="si"><label>Transition type</label><span style="color:#f0a44a">2nd order (continuous)</span></div>
+        <div class="si"><label>Scaling near K_c</label><span style="color:#a44af0">r ~ sqrt(K - K_c)</span></div>
+        <div class="si">
+          <label>Scan progress</label>
+          <div class="prog"><div class="prog-fill" id="progFill"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Theory -->
+  <div class="theory">
+    <div class="ph">Analytical Mean-Field Theory</div>
+    <div class="theory-grid">
+      <div class="ti">
+        <h4>Self-Consistent Equation</h4>
+        <p>Mean-field decoupling gives a self-consistency condition for r, integrating over locked oscillators:</p>
+        <div class="formula">r = integral cos(theta*) g(omega) domega</div>
+      </div>
+      <div class="ti">
+        <h4>Critical Coupling K_c</h4>
+        <p>r = 0 loses stability when K exceeds K_c, determined by the distribution peak g(0):</p>
+        <div class="formula">K_c = 2 / g(0)</div>
+        <div class="formula" style="margin-top:4px; color:#a44af0">= 2*pi*gamma [Lorentzian]</div>
+      </div>
+      <div class="ti">
+        <h4>Nature of Transition</h4>
+        <p>The bifurcation is continuous (2nd order). The order parameter grows as a square root beyond K_c:</p>
+        <div class="formula">r ~ sqrt(K - K_c)</div>
+        <div class="formula" style="margin-top:4px; color:#4af0c4">r = 1 - K_c/K [Lorentz, exact]</div>
+      </div>
+      <div class="ti">
+        <h4>Locked vs Drifting</h4>
+        <p>Above K_c, oscillators with |omegaᵢ| &le; Kr phase-lock to the mean field. The locked fraction grows with K:</p>
+        <div class="formula">rho = integral_{-Kr}^{Kr} g(omega) domega</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+// ================================================================
+// State
+// ================================================================
+let N = 50, K = 1.0, W = 1.0, dist = 'lorentzian';
+let thetas = [], omegas = [];
+let rHist = [];
+let simT = 0, dt = 0.04, paused = false, speed = 1.0;
+let Kc = 2.0;
+let scanResult = null;
+let scanning = false;
+
+// ================================================================
+// Canvas setup
+// ================================================================
+const phaseC  = document.getElementById('phaseC');
+const freqC   = document.getElementById('freqC');
+const orderC  = document.getElementById('orderC');
+const scanC   = document.getElementById('scanC');
+const phaseX  = phaseC.getContext('2d');
+const freqX   = freqC.getContext('2d');
+const orderX  = orderC.getContext('2d');
+const scanX   = scanC.getContext('2d');
+
+function resizeAll() {
+  function sz(canvas, wrap, h) {
+    const w = Math.max(wrap.clientWidth - 16, 200);
+    canvas.width  = w;
+    canvas.height = h;
+    canvas.style.width  = w + 'px';
+    canvas.style.height = h + 'px';
+  }
+  sz(phaseC,  document.getElementById('phaseWrap'),  290);
+  sz(freqC,   document.getElementById('freqWrap'),   290);
+  sz(orderC,  document.getElementById('orderWrap'),  220);
+  sz(scanC,   document.getElementById('scanWrap'),   200);
+}
+
+window.addEventListener('resize', resizeAll);
+
+// ================================================================
+// Math
+// ================================================================
+function randNorm(sigma) {
+  let u, v;
+  do { u = Math.random(); } while (u === 0);
+  do { v = Math.random(); } while (v === 0);
+  return sigma * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+
+function sampleOmega() {
+  switch (dist) {
+    case 'lorentzian': return W * Math.tan(Math.PI * (Math.random() - 0.5));
+    case 'gaussian':   return randNorm(W);
+    case 'uniform':    return (Math.random() * 2 - 1) * W * Math.sqrt(3);
+    case 'bimodal':    return (Math.random() < 0.5 ? 1 : -1) * W * 1.5 + randNorm(W * 0.4);
+  }
+}
+
+function gAt0() {
+  switch (dist) {
+    case 'lorentzian': return 1.0 / (Math.PI * W);
+    case 'gaussian':   return 1.0 / (W * Math.sqrt(2 * Math.PI));
+    case 'uniform':    return 1.0 / (2 * W * Math.sqrt(3));
+    case 'bimodal': {
+      const p = W * 1.5, s = W * 0.4;
+      return 2 * 0.5 * Math.exp(-p*p/(2*s*s)) / (s * Math.sqrt(2*Math.PI));
+    }
+  }
+}
+
+function gDist(omega) {
+  switch (dist) {
+    case 'lorentzian': return (W / Math.PI) / (omega*omega + W*W);
+    case 'gaussian':   return Math.exp(-omega*omega / (2*W*W)) / (W * Math.sqrt(2*Math.PI));
+    case 'uniform':    return Math.abs(omega) <= W*Math.sqrt(3) ? 1.0/(2*W*Math.sqrt(3)) : 0;
+    case 'bimodal': {
+      const p = W*1.5, s = W*0.4;
+      const d1 = omega-p, d2 = omega+p;
+      return 0.5*(Math.exp(-d1*d1/(2*s*s)) + Math.exp(-d2*d2/(2*s*s))) / (s*Math.sqrt(2*Math.PI));
+    }
+  }
+}
+
+function computeKc() {
+  const g0 = gAt0();
+  return (g0 > 0) ? 2.0 / g0 : Infinity;
+}
+
+function orderParam() {
+  let sx = 0, sy = 0;
+  for (let i = 0; i < N; i++) { sx += Math.cos(thetas[i]); sy += Math.sin(thetas[i]); }
+  const r   = Math.sqrt(sx*sx + sy*sy) / N;
+  const psi = Math.atan2(sy, sx);
+  return { r, psi };
+}
+
+// ================================================================
+// Simulation
+// ================================================================
+function initSim() {
+  thetas = []; omegas = [];
+  for (let i = 0; i < N; i++) {
+    thetas.push(Math.random() * 2 * Math.PI);
+    omegas.push(sampleOmega());
+  }
+  rHist = [];
+  simT  = 0;
+  Kc    = computeKc();
+  updateDistLabel();
+  drawFreq();
+}
+
+function resetSim() {
+  N    = +document.getElementById('nSlider').value;
+  dist = document.getElementById('distSel').value;
+  W    = +document.getElementById('wSlider').value;
+  initSim();
+}
+
+function stepSim(steps) {
+  for (let s = 0; s < steps; s++) {
+    let sx = 0, sy = 0;
+    for (let i = 0; i < N; i++) { sx += Math.cos(thetas[i]); sy += Math.sin(thetas[i]); }
+    const r   = Math.sqrt(sx*sx + sy*sy) / N;
+    const psi = Math.atan2(sy, sx);
+    for (let i = 0; i < N; i++) {
+      thetas[i] += dt * (omegas[i] + K * r * Math.sin(psi - thetas[i]));
+      thetas[i]  = ((thetas[i] % (2*Math.PI)) + 2*Math.PI) % (2*Math.PI);
+    }
+    simT += dt;
+  }
+}
+
+// ================================================================
+// Drawing utilities
+// ================================================================
+function clr(ctx, c) {
+  ctx.fillStyle = '#0b0e14';
+  ctx.fillRect(0, 0, c.width, c.height);
+}
+
+function drawAxes(ctx, pad, pw, ph, W_canvas, H_canvas) {
+  ctx.strokeStyle = '#2a3545';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(pad.l, pad.t);
+  ctx.lineTo(pad.l, pad.t + ph);
+  ctx.lineTo(pad.l + pw, pad.t + ph);
+  ctx.stroke();
+}
+
+// ================================================================
+// Draw: Phase portrait
+// ================================================================
+function drawPhase() {
+  const c = phaseC, ctx = phaseX;
+  clr(ctx, c);
+
+  const cx = c.width / 2, cy = c.height / 2;
+  const R  = Math.min(cx, cy) * 0.82;
+
+  // Circle
+  ctx.beginPath();
+  ctx.arc(cx, cy, R, 0, 2*Math.PI);
+  ctx.strokeStyle = '#1e2530';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Ticks
+  for (let i = 0; i < 12; i++) {
+    const a = i/12 * 2*Math.PI;
+    const c1 = Math.cos(a), s1 = Math.sin(a);
+    ctx.beginPath();
+    ctx.moveTo(cx + (R-5)*c1, cy + (R-5)*s1);
+    ctx.lineTo(cx + (R+5)*c1, cy + (R+5)*s1);
+    ctx.strokeStyle = '#2a3545';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+
+  // Cross-hairs
+  ctx.strokeStyle = '#14191f';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(cx-R, cy); ctx.lineTo(cx+R, cy); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx, cy-R); ctx.lineTo(cx, cy+R); ctx.stroke();
+
+  const { r, psi } = orderParam();
+
+  // Mean-field arrow
+  const ax = cx + R*r*Math.cos(psi);
+  const ay = cy + R*r*Math.sin(psi);
+  const alpha = 0.3 + r*0.7;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(ax, ay);
+  ctx.strokeStyle = `rgba(74,240,196,${alpha})`;
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(ax, ay, 4, 0, 2*Math.PI);
+  ctx.fillStyle = '#4af0c4';
+  ctx.fill();
+
+  // Oscillator dots
+  for (let i = 0; i < N; i++) {
+    const dp    = Math.abs(thetas[i] - psi) % (2*Math.PI);
+    const align = Math.min(dp, 2*Math.PI - dp) / Math.PI;
+    const hue   = 165 - align * 130;
+    const x = cx + R*Math.cos(thetas[i]);
+    const y = cy + R*Math.sin(thetas[i]);
+    ctx.beginPath();
+    ctx.arc(x, y, 3.5, 0, 2*Math.PI);
+    ctx.fillStyle = `hsla(${hue},75%,62%,0.85)`;
+    ctx.fill();
+  }
+
+  // Info text
+  ctx.font = '11px Courier New';
+  ctx.fillStyle = '#4af0c4';
+  ctx.fillText('r = ' + r.toFixed(3), 10, 18);
+  ctx.fillStyle = '#f0a44a';
+  ctx.fillText('psi = ' + psi.toFixed(3), 10, 32);
+  ctx.fillStyle = '#5a6a7a';
+  ctx.fillText('t = ' + simT.toFixed(1), 10, 46);
+}
+
+// ================================================================
+// Draw: Frequency distribution
+// ================================================================
+function drawFreq() {
+  if (!freqC.width || !omegas.length) return;
+  const c = freqC, ctx = freqX;
+  clr(ctx, c);
+
+  const pad = {l:40, r:12, t:16, b:28};
+  const pw  = c.width  - pad.l - pad.r;
+  const ph  = c.height - pad.t - pad.b;
+  const omMax = Math.max(3.5*W, 2.5);
+  const omMin = -omMax;
+  const omRng = omMax - omMin;
+
+  // Histogram
+  const bins = 28;
+  const cnt  = new Array(bins).fill(0);
+  for (const om of omegas) {
+    const idx = Math.floor((om - omMin) / omRng * bins);
+    if (idx >= 0 && idx < bins) cnt[idx]++;
+  }
+  const maxCnt = Math.max(...cnt, 1);
+
+  drawAxes(ctx, pad, pw, ph, c.width, c.height);
+
+  // X axis labels
+  ctx.fillStyle = '#3a4a5a';
+  ctx.font = '9px Courier New';
+  ctx.textAlign = 'center';
+  for (let v = -3; v <= 3; v++) {
+    const ov = v * W;
+    if (ov < omMin || ov > omMax) continue;
+    const x = pad.l + ((ov - omMin) / omRng) * pw;
+    ctx.fillText(ov.toFixed(1), x, c.height - 4);
+  }
+  ctx.fillStyle = '#5a6a7a';
+  ctx.textAlign = 'left';
+  ctx.fillText('omega', c.width - 38, c.height - 4);
+
+  // Bars
+  const bw = pw / bins;
+  for (let i = 0; i < bins; i++) {
+    const bh = (cnt[i] / maxCnt) * ph;
+    const x  = pad.l + i*bw;
+    const y  = pad.t + ph - bh;
+    ctx.fillStyle   = 'rgba(74,240,196,0.18)';
+    ctx.strokeStyle = 'rgba(74,240,196,0.45)';
+    ctx.lineWidth   = 1;
+    ctx.fillRect(x+1, y, bw-2, bh);
+    ctx.strokeRect(x+1, y, bw-2, bh);
+  }
+
+  // Theoretical g(omega) curve
+  const g0    = gAt0();
+  const scale = (g0 > 0) ? (maxCnt / N) * (bins / omRng) / g0 : 1;
+
+  ctx.beginPath();
+  let first = true;
+  for (let px = 0; px <= pw; px++) {
+    const omega = omMin + (px / pw) * omRng;
+    const gval  = gDist(omega);
+    const sy2   = pad.t + ph - (gval / g0) * (maxCnt / maxCnt) * g0 * scale * ph;
+    // simpler: map g(omega)/g_max to bar heights
+    const gmax  = g0; // peak of distribution
+    const barH  = (gval / gmax) * maxCnt / maxCnt * ph * (gmax * scale);
+    const yy    = pad.t + ph - Math.min(ph, Math.max(0, gval * scale * ph));
+    first ? ctx.moveTo(pad.l+px, yy) : ctx.lineTo(pad.l+px, yy);
+    first = false;
+  }
+  ctx.strokeStyle = '#f0a44a';
+  ctx.lineWidth   = 2;
+  ctx.stroke();
+
+  // g(0) dot
+  const y0 = pad.t + ph - g0 * scale * ph;
+  const x0 = pad.l + pw/2;
+  ctx.beginPath();
+  ctx.arc(x0, Math.max(pad.t+4, y0), 4, 0, 2*Math.PI);
+  ctx.fillStyle = '#a44af0';
+  ctx.fill();
+  ctx.fillStyle   = '#a44af0';
+  ctx.font        = '9px Courier New';
+  ctx.textAlign   = 'left';
+  ctx.fillText('g(0)', x0+6, Math.max(pad.t+12, y0+4));
+
+  // Kc annotation
+  ctx.fillStyle = '#5a6a7a';
+  ctx.fillText('K_c = 2/g(0) = ' + (isFinite(Kc) ? Kc.toFixed(2) : 'inf'), pad.l+2, pad.t+12);
+}
+
+// ================================================================
+// Draw: Order parameter history
+// ================================================================
+function drawOrder() {
+  const c = orderC, ctx = orderX;
+  clr(ctx, c);
+
+  const pad = {l:44, r:14, t:16, b:26};
+  const pw  = c.width  - pad.l - pad.r;
+  const ph  = c.height - pad.t - pad.b;
+
+  // Grid
+  for (let i = 0; i <= 4; i++) {
+    const y = pad.t + (i/4)*ph;
+    ctx.strokeStyle = '#14191f';
+    ctx.lineWidth   = 1;
+    ctx.beginPath(); ctx.moveTo(pad.l,y); ctx.lineTo(pad.l+pw,y); ctx.stroke();
+    ctx.fillStyle   = '#3a4a5a';
+    ctx.font        = '9px Courier New';
+    ctx.textAlign   = 'right';
+    ctx.fillText((1 - i*0.25).toFixed(2), pad.l-3, y+3);
+  }
+
+  drawAxes(ctx, pad, pw, ph, c.width, c.height);
+
+  // Theoretical r_inf dashed
+  if (isFinite(Kc) && K > Kc) {
+    let rth = 0;
+    if (dist === 'lorentzian') rth = 1.0 - Kc/K;
+    else rth = Math.min(1, Math.sqrt(Math.max(0, (K-Kc)/Kc)));
+    const ty = pad.t + ph - Math.min(1, rth)*ph;
+    ctx.beginPath();
+    ctx.setLineDash([4,4]);
+    ctx.moveTo(pad.l, ty); ctx.lineTo(pad.l+pw, ty);
+    ctx.strokeStyle = 'rgba(240,164,74,0.45)';
+    ctx.lineWidth   = 1;
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#f0a44a';
+    ctx.font      = '9px Courier New';
+    ctx.textAlign = 'left';
+    ctx.fillText('r_inf approx ' + rth.toFixed(2), pad.l+4, ty-4);
+  }
+
+  // r(t) curve
+  if (rHist.length > 1) {
+    const visible = rHist.slice(-pw);
+    const n       = visible.length;
+    const grad    = ctx.createLinearGradient(pad.l, 0, pad.l+pw, 0);
+    grad.addColorStop(0, 'rgba(74,240,196,0.15)');
+    grad.addColorStop(1, '#4af0c4');
+
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const x = pad.l + (i / Math.max(n-1, 1)) * pw;
+      const y = pad.t + ph - visible[i]*ph;
+      (i === 0) ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+    }
+    ctx.strokeStyle = grad;
+    ctx.lineWidth   = 2;
+    ctx.stroke();
+
+    // Current dot
+    const last = visible[n-1];
+    ctx.beginPath();
+    ctx.arc(pad.l+pw, pad.t+ph - last*ph, 4, 0, 2*Math.PI);
+    ctx.fillStyle = '#4af0c4';
+    ctx.fill();
+  }
+
+  // Labels
+  ctx.fillStyle = '#3a4a5a';
+  ctx.font      = '9px Courier New';
+  ctx.textAlign = 'left';
+  ctx.fillText('r(t)', pad.l+4, pad.t+12);
+  ctx.textAlign = 'center';
+  ctx.fillText('time ->', pad.l + pw/2, c.height-4);
+
+  const kkc = isFinite(Kc) ? (K/Kc).toFixed(2) : 'inf';
+  ctx.fillStyle = (K > Kc) ? '#4af090' : '#f05a4a';
+  ctx.textAlign = 'right';
+  ctx.fillText('K=' + K.toFixed(2) + '  K_c=' + (isFinite(Kc)?Kc.toFixed(2):'inf') + '  K/K_c=' + kkc, pad.l+pw, pad.t+12);
+}
+
+// ================================================================
+// Draw: Bifurcation scan
+// ================================================================
+function drawScan(Ks, Rs, Kmax, KcV) {
+  const c = scanC, ctx = scanX;
+  clr(ctx, c);
+
+  const pad = {l:44, r:14, t:20, b:28};
+  const pw  = c.width  - pad.l - pad.r;
+  const ph  = c.height - pad.t - pad.b;
+
+  // Grid
+  for (let i = 0; i <= 4; i++) {
+    const y = pad.t + (i/4)*ph;
+    ctx.strokeStyle = '#14191f';
+    ctx.lineWidth   = 1;
+    ctx.beginPath(); ctx.moveTo(pad.l,y); ctx.lineTo(pad.l+pw,y); ctx.stroke();
+    ctx.fillStyle   = '#3a4a5a';
+    ctx.font        = '9px Courier New';
+    ctx.textAlign   = 'right';
+    ctx.fillText((1-i*0.25).toFixed(2), pad.l-3, y+3);
+  }
+
+  drawAxes(ctx, pad, pw, ph, c.width, c.height);
+
+  // X labels
+  ctx.fillStyle = '#3a4a5a';
+  ctx.font      = '9px Courier New';
+  ctx.textAlign = 'center';
+  for (let ki = 0; ki <= 6; ki++) {
+    const kv = ki * Kmax / 6;
+    ctx.fillText(kv.toFixed(1), pad.l + (kv/Kmax)*pw, c.height-4);
+  }
+  ctx.fillStyle = '#5a6a7a';
+  ctx.textAlign = 'left';
+  ctx.fillText('K', pad.l+pw+6, c.height-4);
+
+  // Kc vertical line
+  if (isFinite(KcV) && KcV <= Kmax) {
+    const xkc = pad.l + (KcV/Kmax)*pw;
+    ctx.beginPath();
+    ctx.setLineDash([3,3]);
+    ctx.moveTo(xkc, pad.t); ctx.lineTo(xkc, pad.t+ph);
+    ctx.strokeStyle = '#a44af0';
+    ctx.lineWidth   = 1.5;
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle   = '#a44af0';
+    ctx.font        = '9px Courier New';
+    ctx.textAlign   = 'center';
+    ctx.fillText('K_c=' + KcV.toFixed(2), xkc, pad.t+10);
+  }
+
+  // Theoretical curve (Lorentzian exact: r = 1 - Kc/K)
+  if (dist === 'lorentzian' && isFinite(KcV)) {
+    ctx.beginPath();
+    ctx.setLineDash([4,4]);
+    let first = true;
+    for (let px = 0; px <= pw; px++) {
+      const Kv  = (px/pw)*Kmax;
+      const rth = Kv > KcV ? 1.0 - KcV/Kv : 0;
+      const x   = pad.l + px;
+      const y   = pad.t + ph - rth*ph;
+      first ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+      first = false;
+    }
+    ctx.strokeStyle = 'rgba(240,164,74,0.7)';
+    ctx.lineWidth   = 1.5;
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // Data curve
+  if (Ks.length > 1) {
+    ctx.beginPath();
+    for (let i = 0; i < Ks.length; i++) {
+      const x = pad.l + (Ks[i]/Kmax)*pw;
+      const y = pad.t + ph - Rs[i]*ph;
+      i === 0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+    }
+    ctx.strokeStyle = '#4af0c4';
+    ctx.lineWidth   = 2;
+    ctx.stroke();
+
+    for (let i = 0; i < Ks.length; i++) {
+      const x = pad.l + (Ks[i]/Kmax)*pw;
+      const y = pad.t + ph - Rs[i]*ph;
+      ctx.beginPath();
+      ctx.arc(x, y, 2.5, 0, 2*Math.PI);
+      ctx.fillStyle = '#4af0c4';
+      ctx.fill();
+    }
+  }
+
+  // Current K marker
+  if (K <= Kmax) {
+    const cx2 = pad.l + (K/Kmax)*pw;
+    ctx.beginPath();
+    ctx.setLineDash([2,3]);
+    ctx.moveTo(cx2, pad.t); ctx.lineTo(cx2, pad.t+ph);
+    ctx.strokeStyle = 'rgba(240,90,74,0.75)';
+    ctx.lineWidth   = 1.5;
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // Legend
+  ctx.fillStyle = '#4af0c4';
+  ctx.font      = '9px Courier New';
+  ctx.textAlign = 'left';
+  ctx.fillText('Simulated', pad.l+4, pad.t+12);
+  if (dist === 'lorentzian') {
+    ctx.fillStyle = '#f0a44a';
+    ctx.fillText('Theory (dashed)', pad.l+70, pad.t+12);
+  }
+  ctx.fillStyle = '#f05a4a';
+  ctx.fillText('Current K (red)', pad.l+4, pad.t+22);
+
+  ctx.fillStyle = '#3a4a5a';
+  ctx.textAlign = 'left';
+  ctx.fillText('<r>', pad.l-2, pad.t-4);
+}
+
+// ================================================================
+// K Scan
+// ================================================================
+async function runScan() {
+  if (scanning) return;
+  scanning = true;
+  const KcV  = Kc;
+  const Kmax = Math.max(KcV * 3, 6, K * 1.5);
+  const Ks   = [], Rs = [];
+  const scanN = 80;
+
+  document.getElementById('scanBadge').textContent = 'SCANNING...';
+  document.getElementById('siDist').textContent    = {lorentzian:'Lorentzian',gaussian:'Gaussian',uniform:'Uniform',bimodal:'Bimodal'}[dist];
+
+  for (let ki = 0; ki <= 60; ki++) {
+    const Kval = (ki/60) * Kmax;
+    Ks.push(Kval);
+
+    // Mini-sim: run to equilibrium then average
+    const th = Array.from({length:scanN}, () => Math.random()*2*Math.PI);
+    const om = Array.from({length:scanN}, () => sampleOmega());
+
+    function miniStep(th2, om2, Kv) {
+      let sx=0, sy=0;
+      for (let i=0; i<scanN; i++) { sx+=Math.cos(th2[i]); sy+=Math.sin(th2[i]); }
+      const r2  = Math.sqrt(sx*sx+sy*sy)/scanN;
+      const ps2 = Math.atan2(sy,sx);
+      for (let i=0; i<scanN; i++) {
+        th2[i] += 0.04*(om2[i] + Kv*r2*Math.sin(ps2-th2[i]));
+        th2[i]  = ((th2[i]%(2*Math.PI))+2*Math.PI)%(2*Math.PI);
+      }
+    }
+
+    for (let s=0; s<400; s++) miniStep(th, om, Kval);
+
+    let rSum = 0;
+    for (let s=0; s<80; s++) {
+      let sx=0,sy=0;
+      for (let i=0;i<scanN;i++){sx+=Math.cos(th[i]);sy+=Math.sin(th[i]);}
+      rSum += Math.sqrt(sx*sx+sy*sy)/scanN;
+      miniStep(th, om, Kval);
+    }
+    Rs.push(rSum / 80);
+
+    document.getElementById('progFill').style.width = ((ki/60)*100).toFixed(0) + '%';
+    if (ki % 5 === 0) {
+      drawScan(Ks, Rs, Kmax, KcV);
+      await new Promise(res => setTimeout(res, 0));
+    }
+  }
+
+  scanResult = { Ks, Rs, Kmax, KcV };
+  drawScan(Ks, Rs, Kmax, KcV);
+  document.getElementById('scanBadge').textContent = 'DONE';
+  document.getElementById('siKc').textContent      = isFinite(KcV) ? KcV.toFixed(3) : 'inf';
+  document.getElementById('progFill').style.width  = '100%';
+  scanning = false;
+}
+
+// ================================================================
+// UI updates
+// ================================================================
+function updateDistLabel() {
+  const L = {lorentzian:'Lorentzian',gaussian:'Gaussian',uniform:'Uniform',bimodal:'Bimodal'};
+  document.getElementById('distBadge').textContent = L[dist];
+  document.getElementById('siDist').textContent    = L[dist];
+}
+
+function updateUI() {
+  const { r, psi } = orderParam();
+  rHist.push(r);
+  if (rHist.length > 3000) rHist.shift();
+
+  document.getElementById('rDisp').textContent  = r.toFixed(3);
+  document.getElementById('pDisp').textContent  = psi.toFixed(3);
+  document.getElementById('kcDisp').textContent = isFinite(Kc) ? Kc.toFixed(2) : 'inf';
+  document.getElementById('kkc').textContent    = isFinite(Kc) ? (K/Kc).toFixed(2) : 'inf';
+  document.getElementById('phaseBadge').textContent = 'N=' + N;
+
+  const dot = document.getElementById('syncDot');
+  const txt = document.getElementById('syncTxt');
+  dot.classList.toggle('on', r > 0.6);
+  if      (r > 0.85) txt.textContent = 'Synchronized — r ~ ' + r.toFixed(2);
+  else if (r > 0.5)  txt.textContent = 'Partial sync — r = ' + r.toFixed(2);
+  else if (K > Kc)   txt.textContent = 'Near transition (K > K_c) — r = ' + r.toFixed(2);
+  else               txt.innerHTML   = 'Incoherent — K &lt; K_c';
+
+  if (scanResult) drawScan(scanResult.Ks, scanResult.Rs, scanResult.Kmax, scanResult.KcV);
+}
+
+// ================================================================
+// Controls
+// ================================================================
+document.getElementById('kSlider').addEventListener('input', function() {
+  K = +this.value;
+  document.getElementById('kv').textContent = K.toFixed(2);
+  rHist = [];
+});
+document.getElementById('nSlider').addEventListener('input', function() {
+  N = +this.value;
+  document.getElementById('nv').textContent = N;
+  initSim();
+});
+document.getElementById('spSlider').addEventListener('input', function() {
+  speed = +this.value;
+  document.getElementById('spv').textContent = speed.toFixed(1) + 'x';
+});
+document.getElementById('distSel').addEventListener('change', function() {
+  dist = this.value;
+  resetSim();
+});
+document.getElementById('wSlider').addEventListener('input', function() {
+  W = +this.value;
+  document.getElementById('wv').textContent = W.toFixed(2);
+  resetSim();
+});
+
+function togglePause() {
+  paused = !paused;
+  document.getElementById('pauseBtn').textContent  = paused ? 'RESUME' : 'PAUSE';
+  document.getElementById('simBadge').textContent  = paused ? 'PAUSED' : 'RUNNING';
+}
+
+// ================================================================
+// Main loop
+// ================================================================
+function loop() {
+  if (!paused) {
+    const steps = Math.max(1, Math.round(speed));
+    stepSim(steps);
+  }
+  drawPhase();
+  drawOrder();
+  updateUI();
+  requestAnimationFrame(loop);
+}
+
+// ================================================================
+// Boot — wait for layout to settle
+// ================================================================
+window.addEventListener('load', function() {
+  resizeAll();
+  initSim();
+  drawFreq();
+  loop();
+});
+</script>
+</body>
+</html>
